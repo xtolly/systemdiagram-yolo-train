@@ -36,7 +36,8 @@ def run_prediction(model_path, source, conf=0.25, iou=0.45, device_setting=0, sa
         # 统计检测数量
         total_objects = 0
         for r in results:
-            total_objects += len(r.boxes)
+            if r.boxes is not None:
+                total_objects += len(r.boxes)
             
         logger.info(f"推理成功完成！")
         logger.info(f"  - 处理了 {len(results)} 张图像")

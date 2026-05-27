@@ -11,7 +11,7 @@ wheels/
 
 # YOLO training runs & data
 runs/
-data/
+data/dataset
 *.pt
 *.onnx
 *.engine
