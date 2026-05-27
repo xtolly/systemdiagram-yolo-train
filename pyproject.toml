@@ -5,31 +5,32 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "ultralytics>=8.3.0",
+    "ultralytics",
     "opencv-python>=4.8.0",
     "matplotlib>=3.7.0",
     "pandas>=2.0.0",
     "pyyaml>=6.0",
     "tqdm>=4.65.0",
     "tensorboard>=2.13.0",
-    "label-studio"
+    "label-studio",
+    "torch",
+    "torchvision"
 ]
 
 [[tool.uv.index]]
 name = "tencent"
 url = "https://mirrors.cloud.tencent.com/pypi/simple/"
 
-# 1. 定义 PyTorch 的 CPU 专用仓库
+# 2. 添加 PyTorch 官方 CUDA 12.1 源 (推荐用于大多数新显卡)
 [[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true  # 设置为 explicit，表示只有被明确指定的包才会去这里找
+name = "pytorch-gpu"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true  # 设为 true，防止其他包意外去这里查找
 
-# 2. 强制指定 torch 相关包使用上面的源
+# 3. 强制指定 torch 和 torchvision 去 pytorch-gpu 源下载
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
-torchvision = { index = "pytorch-cpu" }
-torchaudio = { index = "pytorch-cpu" }
+torch = { index = "pytorch-gpu" }
+torchvision = { index = "pytorch-gpu" }
 
 [tool.pyright]
 extraPaths = ["."]
