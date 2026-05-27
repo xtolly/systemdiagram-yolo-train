@@ -35,42 +35,83 @@ def parse_label_studio_json(json_path, raw_dir):
     success_count = 0
     box_count = 0
     
-    # 递归搜索文件所在图像目录的辅助函数
+    import re
+    
+    # 递归搜索文件所在图像目录的辅助函数（大小写不敏感，并返回本地真实的文件名）
     def find_image_folder(filename, search_path):
+        target = filename.lower()
         for root, dirs, files in os.walk(search_path):
-            if filename in files:
-                return Path(root)
-        return None
+            for f in files:
+                if f.lower() == target:
+                    return Path(root), f
+        return None, None
+
+    def clean_label_studio_filename(filename):
+        """
+        尝试剥离 Label Studio 自动附加的各种哈希或 UUID 前缀，还原出本地原始文件名。
+        """
+        # 1. 匹配 36 位标准 UUID 前缀：xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx-
+        uuid_pattern = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-')
+        if uuid_pattern.match(filename):
+            return uuid_pattern.sub('', filename, count=1)
+            
+        # 2. 匹配 8 位哈希前缀：xxxxxxxx-
+        hash_pattern = re.compile(r'^[0-9a-fA-F]{8}-')
+        if hash_pattern.match(filename):
+            return hash_pattern.sub('', filename, count=1)
+            
+        # 3. 兜底：如果包含连字符，且前半部分是随机十六进制哈希，仅剥离第一个连字符前面的内容
+        if "-" in filename:
+            parts = filename.split("-", 1)
+            if re.match(r'^[0-9a-fA-F]{3,15}$', parts[0]):
+                return parts[1]
+                
+        return filename
 
     for task in tasks:
-        # 1. 获取我们藏在 data 里的本地原始文件名
+        # 1. 提取可能包含 Label Studio 前缀的文件名
+        raw_filename = None
         data_sec = task.get("data", {})
-        orig_filename = data_sec.get("original_filename")
         
-        # 兜底：如果没找到 original_filename，则尝试解析原始链接
-        if not orig_filename:
+        # 优先使用我们注入的原始文件名
+        if "original_filename" in data_sec:
+            raw_filename = data_sec["original_filename"]
+            
+        # 其次使用 file_upload 字段（直接上传图片时 Label Studio 会写入此字段）
+        if not raw_filename and "file_upload" in task:
+            raw_filename = task["file_upload"]
+            
+        # 最后兜底解析 image 的 URL
+        if not raw_filename:
             image_val = data_sec.get("image", "")
-            # 如果不是 Base64 编码，通常会有文件名
-            if not image_val.startswith("data:"):
-                orig_filename = os.path.basename(image_val)
-                # 去除 Label Studio 自动加的哈希前缀
-                if "-" in orig_filename:
-                    # 比如 d442cb23-00dd91f5.png -> 00dd91f5.png
-                    orig_filename = orig_filename.split("-", 1)[-1]
-                    
-        if not orig_filename:
+            if image_val and not image_val.startswith("data:"):
+                raw_filename = os.path.basename(image_val)
+                
+        if not raw_filename:
             continue
             
-        stem = Path(orig_filename).stem
-        
         # 自动定位原图在 data/origin 的哪个子目录 (如 data/origin/batch_20260527/images/)
-        img_parent_dir = find_image_folder(orig_filename, raw_path)
+        img_parent_dir = None
+        matched_filename = None
+        
+        # 策略 A：直接使用 raw_filename 在本地精确匹配
+        img_parent_dir, matched_filename = find_image_folder(raw_filename, raw_path)
+        
+        # 策略 B：如果匹配不到，尝试剥离 Label Studio 自动添加的哈希前缀后再次搜索
+        if not img_parent_dir:
+            cleaned_filename = clean_label_studio_filename(raw_filename)
+            if cleaned_filename != raw_filename:
+                img_parent_dir, matched_filename = find_image_folder(cleaned_filename, raw_path)
+                
         if img_parent_dir:
             # 找到原图目录，写在与其同级的 labels/ 下
             target_labels_dir = img_parent_dir.parent / "labels"
+            stem = Path(matched_filename).stem
         else:
             # 若没找到（比如全新加入），写在默认的 labels 目录
             target_labels_dir = labels_dir
+            stem = Path(clean_label_studio_filename(raw_filename)).stem
+            logger.warning(f"[WARNING] 未在本地找到图片 '{raw_filename}' 的匹配文件，将在默认 labels 目录生成标注: {stem}.txt")
             
         target_labels_dir.mkdir(parents=True, exist_ok=True)
         lbl_file = target_labels_dir / f"{stem}.txt"
@@ -138,22 +179,22 @@ def main():
     print()
     
     # 1. 获取并处理 JSON 路径
-    json_path = input("👉 请拖入或输入 Label Studio 导出的 JSON 文件路径: ").strip()
+    json_path = input("请输入或拖入 Label Studio 导出的 JSON 文件路径: ").strip()
     # 自动剥离 Windows 拖入文件时可能产生的双引号或单引号
     if json_path.startswith(('"', "'")) and json_path.endswith(('"', "'")):
         json_path = json_path[1:-1]
         
     while not json_path or not os.path.exists(json_path):
         if not json_path:
-            print("❌ 路径不能为空，请重新输入！")
+            print("[错误] 路径不能为空，请重新输入！")
         else:
-            print(f"❌ 找不到指定的文件: {json_path}，请确认路径是否正确！")
-        json_path = input("👉 请重新拖入或输入 JSON 文件路径: ").strip()
+            print(f"[错误] 找不到指定的文件: {json_path}，请确认路径是否正确！")
+        json_path = input("请重新输入或拖入 JSON 文件路径: ").strip()
         if json_path.startswith(('"', "'")) and json_path.endswith(('"', "'")):
             json_path = json_path[1:-1]
             
     # 2. 获取输出目录
-    raw_dir = input("👉 请输入要同步的本地原始数据目录 (直接回车默认 data/origin): ").strip()
+    raw_dir = input("请输入要同步的本地原始数据目录 (直接回车默认 data/origin): ").strip()
     if not raw_dir:
         raw_dir = "data/origin"
         
