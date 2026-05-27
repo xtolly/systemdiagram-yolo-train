@@ -1,0 +1,6 @@
+<View>
+  <Image name="image" value="$image" crosshair="true"/>
+  <RectangleLabels name="label" toName="image">
+    <Label value="systemdiagram" background="#FFA39E"/>
+  </RectangleLabels>
+</View>
