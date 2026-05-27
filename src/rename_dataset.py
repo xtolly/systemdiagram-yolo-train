@@ -19,9 +19,11 @@ def rename_dataset_to_uuid(raw_dir):
     images_dir = Path(raw_dir) / "images"
     labels_dir = Path(raw_dir) / "labels"
     
-    if not images_dir.exists() or not labels_dir.exists():
-        logger.error(f"错误: 找不到指定的图像或标注目录: {images_dir} / {labels_dir}")
+    if not images_dir.exists():
+        logger.error(f"错误: 找不到指定的图像目录: {images_dir}")
         return
+        
+    labels_exists = labels_dir.exists()
         
     image_extensions = {'.jpg', '.jpeg', '.png', '.bmp', '.JPG', '.JPEG', '.PNG', '.BMP'}
     image_files = [f for f in images_dir.iterdir() if f.suffix in image_extensions]
@@ -52,13 +54,13 @@ def rename_dataset_to_uuid(raw_dir):
                 break
                 
         # 检查是否有对应的 .txt 标注文件
-        lbl_file = labels_dir / f"{stem}.txt"
+        lbl_file = labels_dir / f"{stem}.txt" if labels_exists else None
         
         rename_queue.append({
             "old_img": img_file,
             "new_img": images_dir / f"{new_stem}{img_file.suffix}",
-            "old_lbl": lbl_file if lbl_file.exists() else None,
-            "new_lbl": labels_dir / f"{new_stem}.txt"
+            "old_lbl": lbl_file if (lbl_file and lbl_file.exists()) else None,
+            "new_lbl": labels_dir / f"{new_stem}.txt" if labels_exists else None
         })
         
     if not rename_queue:
@@ -76,10 +78,6 @@ def rename_dataset_to_uuid(raw_dir):
             # 重命名对应的标注文件 (若存在)
             if item["old_lbl"] and item["old_lbl"].exists():
                 os.rename(item["old_lbl"], item["new_lbl"])
-            else:
-                # 若无对应的 txt，生成一个空标注（对于 YOLO 代表背景类）
-                with open(item["new_lbl"], "w", encoding="utf-8") as f:
-                    pass
                     
             success_count += 1
         except Exception as e:

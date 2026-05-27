@@ -21,9 +21,11 @@ def yolo_to_label_studio_json(raw_dir, yaml_path, output_json):
     images_dir = raw_path / "images"
     labels_dir = raw_path / "labels"
     
-    if not images_dir.exists() or not labels_dir.exists():
-        logger.error(f"源数据目录不存在: {images_dir} 或 {labels_dir}")
+    if not images_dir.exists():
+        logger.error(f"源数据目录不存在: {images_dir}")
         return
+        
+    labels_exists = labels_dir.exists()
         
     # 获取类别定义
     class_name = "systemdiagram"
@@ -66,10 +68,10 @@ def yolo_to_label_studio_json(raw_dir, yaml_path, output_json):
             continue
             
         # 2. 读取并转换对应的 YOLO 标注
-        lbl_file = labels_dir / f"{img_file.stem}.txt"
+        lbl_file = labels_dir / f"{img_file.stem}.txt" if labels_exists else None
         annotations_result = []
         
-        if lbl_file.exists():
+        if lbl_file and lbl_file.exists():
             try:
                 with open(lbl_file, "r", encoding="utf-8") as f:
                     lines = f.readlines()
