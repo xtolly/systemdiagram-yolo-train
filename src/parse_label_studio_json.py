@@ -103,7 +103,7 @@ def parse_label_studio_json(json_path, raw_dir):
             if cleaned_filename != raw_filename:
                 img_parent_dir, matched_filename = find_image_folder(cleaned_filename, raw_path)
                 
-        if img_parent_dir:
+        if img_parent_dir and matched_filename is not None:
             # 找到原图目录，写在与其同级的 labels/ 下
             target_labels_dir = img_parent_dir.parent / "labels"
             stem = Path(matched_filename).stem
