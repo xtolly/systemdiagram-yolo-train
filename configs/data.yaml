@@ -1,6 +1,6 @@
-path: D:/Documents/Code/ai/systemdiagram-yolo-train/data/dataset
+path: E:/Documents/Code/systemdiagram-yolo-train/data/dataset
 train: images/train
-val: images/val
+val: images/all
 test: null
 names:
   0: systemdiagram

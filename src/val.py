@@ -1,6 +1,12 @@
 import argparse
 import os
 from ultralytics import YOLO
+import sys
+from pathlib import Path
+
+# 将项目根目录加入到 Python 模块搜索路径中
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
 from src.utils.logger import logger
 from src.utils.helpers import check_device, load_yaml
 
@@ -24,6 +30,7 @@ def run_validation(model_path, data_path, device_setting=0):
     try:
         metrics = model.val(
             data=os.path.abspath(data_path),
+            imgsz=640,
             device=device,
             plots=True
         )
@@ -49,7 +56,7 @@ def run_validation(model_path, data_path, device_setting=0):
 
 def main():
     parser = argparse.ArgumentParser(description="YOLO 验证与指标评估控制台")
-    parser.add_argument("--model", type=str, required=True, help="训练好的模型权重文件路径 (.pt)")
+    parser.add_argument("--model", type=str, default="runs/train/yolo_experiment/weights/best.pt", help="训练好的模型权重文件路径 (.pt)")
     parser.add_argument("--data", type=str, default="configs/data.yaml", help="数据集配置文件路径 (.yaml)")
     parser.add_argument("--device", default="0", help="使用的设备，如 0 或 'cpu'")
     
